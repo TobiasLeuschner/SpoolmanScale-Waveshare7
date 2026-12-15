@@ -8,6 +8,7 @@
 #include <freertos/task.h>
 #include <math.h>
 
+#include "hardware/board.h"
 #include "hardware/pins.h"
 #include "hardware/sd_logger.h"
 #include "services/prefs_store.h"
@@ -52,7 +53,10 @@ static void driveClockPinsLow() {
   }
 }
 
+// A board without the speaker has no clock pins: on the Waveshare board the
+// WT32's pins are the PSRAM, which driving them would stop.
 void soundParkClockPins() {
+  if (!board::HAS_SPEAKER) return;
   driveClockPinsLow();
   logSD("Sound: GPIO35, GPIO36 and GPIO37 driven low until the first tone");
 }
@@ -228,6 +232,7 @@ static bool i2sStart() {
 
 void soundPrepareDeepSleep() {
   s_asleep = true;
+  if (!board::HAS_SPEAKER) return;
   if (s_tx) i2s_channel_disable(s_tx);
   driveClockPinsLow();
   for (unsigned i = 0; i < CLOCK_PIN_COUNT; i++)
@@ -299,6 +304,7 @@ static void soundTask(void *) {
 }
 
 static bool ensureStarted() {
+  if (!board::HAS_SPEAKER) return false;
   static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
   static bool starting = false;
   if (s_queue) return true;

@@ -7,6 +7,7 @@
 #endif
 
 #include "app_config.h"
+#include "board.h"
 
 // 0x00-0x07 and 0x78-0x7F are reserved by the I2C specification. Probing them
 // is not just pointless, it is how a scan puts a bus into a state that only a
@@ -23,13 +24,17 @@ uint8_t i2cScan(TwoWire &wire, uint8_t *found, uint8_t max_found) {
   if (!found || max_found == 0) return 0;
   uint8_t n = 0;
   for (uint8_t addr = I2C_SCAN_FIRST; addr <= I2C_SCAN_LAST && n < max_found; addr++) {
+    if (board::i2cAddrOwnedByBoard(addr)) continue;
     wire.beginTransmission(addr);
     if (wire.endTransmission() == 0) found[n++] = addr;
   }
   return n;
 }
 
+// An address the board's own chips answer on is never one of ours: on the
+// Waveshare board 0x24 is the CH422G, not a PN532, and 0x36 not a MAX17048.
 bool i2cPresent(TwoWire &wire, uint8_t addr) {
+  if (board::i2cAddrOwnedByBoard(addr)) return false;
   wire.beginTransmission(addr);
   return wire.endTransmission() == 0;
 }

@@ -11,6 +11,7 @@
 #include "services/climate_units.h"
 #include "ui/climate_screen.h"
 #include "ui/theme.h"
+#include "ui/ui_scale.h"
 
 // The droplet: a circle with a triangle on top, drawn rather than a glyph
 // because no font on the device has one.
@@ -54,22 +55,26 @@ static void drawFrame(lv_draw_ctx_t *ctx, const lv_area_t *box) {
   lv_draw_rect_dsc_t dsc;
   lv_draw_rect_dsc_init(&dsc);
   dsc.bg_color = lv_color_hex(lv_obj_has_state(s_chip, LV_STATE_PRESSED) ? UI_COL_PRESS_FILL : UI_COL_CHIP);
-  dsc.border_width = CHIP_BORDER_W;
+  dsc.border_width = uiPx(CHIP_BORDER_W);
   dsc.border_color = lv_color_hex(UI_COL_RULE);
-  dsc.radius = CHIP_RADIUS;
+  dsc.radius = uiPx(CHIP_RADIUS);
   lv_draw_rect(ctx, &dsc, box);
 }
 
 static void chipDrawCb(lv_event_t *e) {
   lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
-  lv_area_t box;
-  lv_obj_get_coords(lv_event_get_target(e), &box);
-  drawFrame(ctx, &box);
+  // The frame in render pixels as LVGL placed it, the rest computed in layout
+  // pixels and turned into render pixels as it is drawn (ui_scale.h).
+  lv_area_t render_box;
+  lv_obj_get_coords(lv_event_get_target(e), &render_box);
+  drawFrame(ctx, &render_box);
+  const lv_area_t box = uiAreaUnPx(render_box);
   const lv_coord_t h = lv_area_get_height(&box);
   const lv_coord_t x = box.x1 + HDR_AMS_PAD_X;
   const lv_coord_t top = box.y1 + (h - DROP_H) / 2;
   const lv_area_t drop = { x, top, (lv_coord_t)(x + DROP_W - 1), (lv_coord_t)(top + DROP_H - 1) };
-  climateDrawDroplet(ctx, &drop, UI_COL_CAPTION);
+  const lv_area_t drop_px = uiAreaPx(drop);
+  climateDrawDroplet(ctx, &drop_px, UI_COL_CAPTION);
 
   lv_draw_label_dsc_t ld;
   lv_draw_label_dsc_init(&ld);
@@ -78,7 +83,9 @@ static void chipDrawCb(lv_event_t *e) {
   const lv_coord_t line_h = lv_font_get_line_height(ld.font);
   const lv_coord_t ty = box.y1 + (h - line_h) / 2;
   const lv_area_t text = { (lv_coord_t)(x + DROP_W + DROP_TEXT_GAP), ty, box.x2, (lv_coord_t)(ty + line_h - 1) };
-  lv_draw_label(ctx, &ld, &text, s_text, nullptr);
+  const lv_area_t text_px = uiAreaPx(text);
+  ld.font = uiFont(UI_FONT_CAPTION);
+  lv_draw_label(ctx, &ld, &text_px, s_text, nullptr);
 }
 
 // A bare object that draws itself, as the battery does: frame, droplet and

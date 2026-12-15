@@ -1,5 +1,7 @@
 #include "touch_feedback.h"
 
+#include "ui/ui_scale.h"
+
 // A pressed button the finger has left by more than the slop, while nothing
 // scrolls: its look goes at once, and lv_indev_wait_release() turns the
 // release into PRESS_LOST instead of RELEASED and CLICKED.
@@ -16,8 +18,10 @@ static void cancelIfSlidOff() {
   lv_indev_get_point(indev, &p);
   lv_area_t a;
   lv_obj_get_coords(pressed, &a);
-  if (p.x >= a.x1 - TOUCH_SLIDE_OFF_SLOP_PX && p.x <= a.x2 + TOUCH_SLIDE_OFF_SLOP_PX &&
-      p.y >= a.y1 - TOUCH_SLIDE_OFF_SLOP_PX && p.y <= a.y2 + TOUCH_SLIDE_OFF_SLOP_PX) return;
+  // The point and the area are both in render pixels; the slop is a layout length.
+  const lv_coord_t slop = uiPx(TOUCH_SLIDE_OFF_SLOP_PX);
+  if (p.x >= a.x1 - slop && p.x <= a.x2 + slop &&
+      p.y >= a.y1 - slop && p.y <= a.y2 + slop) return;
 
   lv_obj_clear_state(pressed, LV_STATE_PRESSED);
   lv_indev_wait_release(indev);

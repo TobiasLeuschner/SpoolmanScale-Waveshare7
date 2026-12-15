@@ -4,6 +4,67 @@
 
 namespace hw_pins {
 
+#if defined(BOARD_WS_LCD7)
+
+// Waveshare ESP32-S3-Touch-LCD-7 (Rev 1.x). Pins from the Waveshare wiki and
+// schematic. Nearly every GPIO drives the RGB panel; what is left for the
+// scale is the I2C bus, the "Sensor" header and the UART header.
+
+// The only I2C bus, on the "I2C" header. The GT911 touch chip and the CH422G
+// IO expander sit on it as well, see board.h for their addresses.
+constexpr int8_t I2C_EXT_SDA = 8;
+constexpr int8_t I2C_EXT_SCL = 9;
+
+// No PN532 on this board (board.h), so no reset wire either.
+constexpr int8_t PN532_RESET_WIRE = -1;
+constexpr int8_t PN532_RESET_SAFE = -1;
+
+// PN7160 VEN on the UART header's TXD: an output on the ESP side, where the
+// USB-UART chip only listens. IRQ on the "Sensor" header's AD pin, an RTC pad,
+// so the reader can still wake the scale from deep sleep.
+constexpr int8_t NFC_VEN = 43;
+constexpr int8_t NFC_IRQ = 6;
+
+// No pins left for an HX711 (board.h).
+constexpr int8_t HX711_SCK  = -1;
+constexpr int8_t HX711_DOUT = -1;
+
+// GT911 INT. Its reset is EXIO1 on the CH422G.
+constexpr int8_t TOUCH_INT = 4;
+
+// SD card on SPI. CS is EXIO4 on the CH422G, held low while the card is in use.
+constexpr int8_t SD_CS   = -1;
+constexpr int8_t SD_SCK  = 12;
+constexpr int8_t SD_MOSI = 11;
+constexpr int8_t SD_MISO = 13;
+
+// No speaker: GPIO35-37 are the octal PSRAM on this module (board.h).
+constexpr int8_t SPK_LRCK = -1;
+constexpr int8_t SPK_BCLK = -1;
+constexpr int8_t SPK_DOUT = -1;
+
+// The RGB panel, 16 bit RGB565. B3-B7, G2-G7 and R3-R7 are the data lines in
+// the order esp_lcd numbers them, data0 = B3 up to data15 = R7.
+constexpr int8_t LCD_VSYNC = 3;
+constexpr int8_t LCD_HSYNC = 46;
+constexpr int8_t LCD_DE    = 5;
+constexpr int8_t LCD_PCLK  = 7;
+constexpr int8_t LCD_DATA[16] = {
+  14, 38, 18, 17, 10,        // B3-B7
+  39, 0, 45, 48, 47, 21,     // G2-G7
+  1, 2, 42, 41, 40,          // R3-R7
+};
+
+// Outputs of the CH422G (EXIO1-EXIO6 on the schematic), as bit numbers.
+constexpr uint8_t EXIO_TOUCH_RST  = 1;
+constexpr uint8_t EXIO_BACKLIGHT  = 2;
+constexpr uint8_t EXIO_LCD_RST    = 3;
+constexpr uint8_t EXIO_SD_CS      = 4;
+constexpr uint8_t EXIO_USB_SEL    = 5;   // low: USB on GPIO19/20, high: CAN
+constexpr uint8_t EXIO_LCD_VDD_EN = 6;
+
+#else
+
 constexpr int8_t I2C_EXT_SDA = 10;   // PN532 + NAU7802 bus
 constexpr int8_t I2C_EXT_SCL = 11;   // PN532 + NAU7802 bus
 
@@ -65,5 +126,7 @@ constexpr int8_t SD_MISO = 38;
 constexpr int8_t SPK_LRCK = 35;
 constexpr int8_t SPK_BCLK = 36;
 constexpr int8_t SPK_DOUT = 37;
+
+#endif  // BOARD_WS_LCD7
 
 }

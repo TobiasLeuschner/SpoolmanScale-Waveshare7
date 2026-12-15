@@ -15,6 +15,7 @@
 #include "ui/header_climate.h"
 #include "ui/theme.h"
 #include "ui/ui_common.h"
+#include "ui/ui_scale.h"
 #include "lang.h"
 
 // ============================================================
@@ -72,20 +73,21 @@ struct Ink {
 };
 
 // Wide enough for any line this screen draws; x is its left edge, centre or
-// right edge as the ink says.
+// right edge as the ink says. Every position on this screen is in layout
+// pixels; text(), line() and dot() turn them into render pixels (ui_scale.h).
 #define CL_TEXT_BOX_W 200
 
 static void text(lv_draw_ctx_t *ctx, const Ink &ink, lv_coord_t x, lv_coord_t y, const char *s) {
   lv_draw_label_dsc_t d;
   lv_draw_label_dsc_init(&d);
-  d.font = ink.font;
+  d.font = uiFont(ink.font);
   d.color = lv_color_hex(ink.col);
   d.align = ink.align;
   lv_coord_t x1 = x;
   if (ink.align == LV_TEXT_ALIGN_RIGHT) x1 = x - CL_TEXT_BOX_W;
   else if (ink.align == LV_TEXT_ALIGN_CENTER) x1 = x - CL_TEXT_BOX_W / 2;
-  const lv_area_t a = { x1, y, (lv_coord_t)(x1 + CL_TEXT_BOX_W - 1),
-                        (lv_coord_t)(y + lv_font_get_line_height(ink.font) - 1) };
+  const lv_area_t a = uiAreaPx({ x1, y, (lv_coord_t)(x1 + CL_TEXT_BOX_W - 1),
+                                 (lv_coord_t)(y + lv_font_get_line_height(ink.font) - 1) });
   lv_draw_label(ctx, &d, &a, s, nullptr);
 }
 
@@ -93,10 +95,12 @@ static void line(lv_draw_ctx_t *ctx, uint32_t col, lv_coord_t w, lv_point_t a, l
   lv_draw_line_dsc_t d;
   lv_draw_line_dsc_init(&d);
   d.color = lv_color_hex(col);
-  d.width = w;
+  d.width = uiPx(w);
   d.round_start = 1;
   d.round_end = 1;
-  lv_draw_line(ctx, &d, &a, &b);
+  const lv_point_t pa = { uiPxX(a.x), uiPxY(a.y) };
+  const lv_point_t pb = { uiPxX(b.x), uiPxY(b.y) };
+  lv_draw_line(ctx, &d, &pa, &pb);
 }
 
 
@@ -139,7 +143,8 @@ static void drawValues(lv_draw_ctx_t *ctx, const ClimateView &v) {
   text(ctx, Ink{UI_FONT_CAPTION, UI_COL_CAPTION, LV_TEXT_ALIGN_LEFT}, CL_COL_T, CL_CAP_Y, T(STR_LBL_TEMP));
   const lv_coord_t drop_top = CL_VAL_Y + (lv_font_get_line_height(UI_FONT_BIG_NUMBER) - CL_DROP_H) / 2;
   const lv_area_t drop = { CL_COL_RH, drop_top, CL_COL_RH + CL_DROP_W - 1, (lv_coord_t)(drop_top + CL_DROP_H - 1) };
-  climateDrawDroplet(ctx, &drop, UI_COL_INK);
+  const lv_area_t drop_px = uiAreaPx(drop);
+  climateDrawDroplet(ctx, &drop_px, UI_COL_INK);
   if (have) snprintf(b, sizeof(b), "%d %%", (int)lroundf(rh));
   else      snprintf(b, sizeof(b), "-");
   text(ctx, Ink{UI_FONT_BIG_NUMBER, UI_COL_INK, LV_TEXT_ALIGN_LEFT}, CL_COL_RH + CL_DROP_W + CL_DROP_GAP, CL_VAL_Y, b);
@@ -194,8 +199,8 @@ static void dot(lv_draw_ctx_t *ctx, lv_coord_t x, lv_coord_t y) {
   lv_draw_rect_dsc_init(&d);
   d.bg_color = lv_color_hex(UI_COL_ACCENT);
   d.radius = LV_RADIUS_CIRCLE;
-  const lv_area_t a = { (lv_coord_t)(x - CL_DOT_D / 2), (lv_coord_t)(y - CL_DOT_D / 2),
-                        (lv_coord_t)(x + CL_DOT_D / 2 - 1), (lv_coord_t)(y + CL_DOT_D / 2 - 1) };
+  const lv_area_t a = uiAreaPx({ (lv_coord_t)(x - CL_DOT_D / 2), (lv_coord_t)(y - CL_DOT_D / 2),
+                                 (lv_coord_t)(x + CL_DOT_D / 2 - 1), (lv_coord_t)(y + CL_DOT_D / 2 - 1) });
   lv_draw_rect(ctx, &d, &a);
 }
 
@@ -323,8 +328,9 @@ static void valuesText(char *buf, size_t len) {
 
 static void valuesDrawCb(lv_event_t *e) {
   lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
-  lv_area_t box;
-  lv_obj_get_coords(lv_event_get_target(e), &box);
+  lv_area_t render_box;
+  lv_obj_get_coords(lv_event_get_target(e), &render_box);
+  const lv_area_t box = uiAreaUnPx(render_box);
   char b[32];
   valuesText(b, sizeof(b));
   lv_point_t size;
@@ -334,7 +340,8 @@ static void valuesDrawCb(lv_event_t *e) {
   const lv_coord_t drop_x = text_x - CL_VAL_DROP_GAP - CL_VAL_DROP_W;
   const lv_area_t drop = { drop_x, (lv_coord_t)(mid - CL_VAL_DROP_H / 2),
                            (lv_coord_t)(drop_x + CL_VAL_DROP_W - 1), (lv_coord_t)(mid - CL_VAL_DROP_H / 2 + CL_VAL_DROP_H - 1) };
-  climateDrawDroplet(ctx, &drop, UI_COL_CAPTION);
+  const lv_area_t drop_px = uiAreaPx(drop);
+  climateDrawDroplet(ctx, &drop_px, UI_COL_CAPTION);
   text(ctx, Ink{UI_FONT_SMALL, UI_COL_INK_2, LV_TEXT_ALIGN_RIGHT}, box.x2 + 1,
        (lv_coord_t)(mid - lv_font_get_line_height(UI_FONT_SMALL) / 2), b);
 }

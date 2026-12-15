@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <driver/gpio.h>
 
+#include "board.h"
 #include "pins.h"
 
 // SCK high for more than 60 us powers the HX711 down; 100 us is safely past it
@@ -68,6 +69,7 @@ static uint32_t shiftIn() {
 }
 
 bool hx711Begin(void (*calibration_wait_cb)()) {
+  if (!board::HAS_HX711) return false;   // no pins for it on this board
   // Held high by hx711PowerDown() through a deep sleep, SCK would keep the
   // chip down and the pulse below could not reach it. A no-op after power-on.
   gpio_hold_dis((gpio_num_t)hw_pins::HX711_SCK);

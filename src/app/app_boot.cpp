@@ -10,6 +10,7 @@
 #include "app/screenshot.h"
 #include "app/setup_flow.h"
 #include "hardware/display.h"
+#include "hardware/board_io.h"
 #include "hardware/display_power.h"
 #include "hardware/climate_sensor.h"
 #include "services/climate_store.h"
@@ -200,6 +201,10 @@ void appSetup() {
   Serial.println("Context:    RFID-B");
 
   loadPrefs();
+
+  // Before the SD card: on the Waveshare board its CS, like the panel's
+  // supply and reset, hangs on an IO expander that has to be set up first.
+  boardBegin();
 
   // SD card init (early so logs can capture boot sequence)
   // Note: cleanOldLogs() is deferred until after NTP sync (in wifiConnect)

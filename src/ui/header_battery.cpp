@@ -11,6 +11,7 @@
 #include "hardware/sd_logger.h"
 #include "services/user_options.h"
 #include "ui/theme.h"
+#include "ui/ui_scale.h"
 
 // Outline 36 x 16 with a 2 px pole: 38 px in the row, 12 less than the
 // FontAwesome glyph with its percent took. Inside the 1 px outline and 1 px
@@ -46,27 +47,31 @@ static lv_style_t s_st_box;
 static char s_text[12] = "";
 static int s_pct = 0;
 
+// Every position here is in layout pixels; areaAt() hands back the render
+// pixels it covers, which is what the draw context takes (ui_scale.h).
 static void areaAt(lv_area_t *a, lv_coord_t x, lv_coord_t y, lv_coord_t w, lv_coord_t h) {
-  a->x1 = x;
-  a->y1 = y;
-  a->x2 = x + w - 1;
-  a->y2 = y + h - 1;
+  *a = uiAreaPx({ x, y, (lv_coord_t)(x + w - 1), (lv_coord_t)(y + h - 1) });
+}
+
+// The inside of the outline in layout pixels, for the fill and the text.
+static void innerAt(lv_area_t *a, lv_coord_t x, lv_coord_t y, lv_coord_t w, lv_coord_t h) {
+  *a = { x, y, (lv_coord_t)(x + w - 1), (lv_coord_t)(y + h - 1) };
 }
 
 static void drawShell(lv_draw_ctx_t *ctx, const lv_area_t *box) {
   lv_draw_rect_dsc_t dsc;
   lv_draw_rect_dsc_init(&dsc);
   dsc.bg_opa = LV_OPA_TRANSP;
-  dsc.border_width = BAT_BODY_BORDER;
+  dsc.border_width = uiPx(BAT_BODY_BORDER);
   dsc.border_color = lv_color_hex(UI_COL_CAPTION);
-  dsc.radius = UI_RADIUS_GAUGE;
+  dsc.radius = uiPx(UI_RADIUS_GAUGE);
   lv_area_t a;
   areaAt(&a, box->x1, box->y1, BAT_BODY_W, BAT_BODY_H);
   lv_draw_rect(ctx, &dsc, &a);
 
   lv_draw_rect_dsc_init(&dsc);
   dsc.bg_color = lv_color_hex(UI_COL_CAPTION);
-  dsc.radius = UI_RADIUS_GAUGE_INNER;
+  dsc.radius = uiPx(UI_RADIUS_GAUGE_INNER);
   areaAt(&a, box->x1 + BAT_BODY_W, box->y1 + (BAT_BODY_H - BAT_POLE_H) / 2, BAT_POLE_W, BAT_POLE_H);
   lv_draw_rect(ctx, &dsc, &a);
 }
@@ -79,7 +84,7 @@ static void drawFill(lv_draw_ctx_t *ctx, const lv_area_t *inner) {
   lv_draw_rect_dsc_init(&dsc);
   dsc.bg_color = lv_color_hex(headerBatteryColour(s_pct));
   dsc.bg_opa = (s_text[0] && s_pct >= BAT_YELLOW_PCT) ? BAT_FILL_OPA_UNDER_TEXT : LV_OPA_COVER;
-  dsc.radius = UI_RADIUS_GAUGE_INNER;
+  dsc.radius = uiPx(UI_RADIUS_GAUGE_INNER);
   lv_area_t a;
   areaAt(&a, inner->x1, inner->y1, w, BAT_INNER_H);
   lv_draw_rect(ctx, &dsc, &a);
@@ -91,11 +96,11 @@ static void drawText(lv_draw_ctx_t *ctx, const lv_area_t *inner) {
   if (!s_text[0]) return;
   lv_draw_label_dsc_t dsc;
   lv_draw_label_dsc_init(&dsc);
-  dsc.font = &lv_font_montserrat_ext_12;
+  dsc.font = uiFont(&lv_font_montserrat_ext_12);
   dsc.color = lv_color_hex(UI_COL_INK);
-  dsc.letter_space = BAT_TEXT_LETTER_SPACE;
+  dsc.letter_space = uiPx(BAT_TEXT_LETTER_SPACE);
   dsc.align = LV_TEXT_ALIGN_CENTER;
-  const lv_coord_t line_h = lv_font_get_line_height(dsc.font);
+  const lv_coord_t line_h = lv_font_get_line_height(&lv_font_montserrat_ext_12);
   lv_area_t a;
   areaAt(&a, inner->x1, inner->y1 + (BAT_INNER_H - line_h) / 2, BAT_INNER_W, line_h);
   lv_draw_label(ctx, &dsc, &a, s_text, nullptr);
@@ -103,12 +108,13 @@ static void drawText(lv_draw_ctx_t *ctx, const lv_area_t *inner) {
 
 static void batteryDrawCb(lv_event_t *e) {
   lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(e);
-  lv_area_t box;
-  lv_obj_get_coords(lv_event_get_target(e), &box);
+  lv_area_t render_box;
+  lv_obj_get_coords(lv_event_get_target(e), &render_box);
+  const lv_area_t box = uiAreaUnPx(render_box);
   drawShell(ctx, &box);
   const lv_coord_t inset = BAT_BODY_BORDER + BAT_BODY_PAD;
   lv_area_t inner;
-  areaAt(&inner, box.x1 + inset, box.y1 + inset, BAT_INNER_W, BAT_INNER_H);
+  innerAt(&inner, box.x1 + inset, box.y1 + inset, BAT_INNER_W, BAT_INNER_H);
   drawFill(ctx, &inner);
   drawText(ctx, &inner);
 }

@@ -17,8 +17,14 @@
 #include "services/ota_state.h"
 
 #define GH_REPO "Niko11111/SpoolmanScale"
-// The release asset the device flashes, see githubFlashTag().
+// The release asset the device flashes, see githubFlashTag(). One per board:
+// the WT32 image on a Waveshare board drives pins that are its panel and
+// PSRAM. A release without the board's asset offers no update.
+#if defined(BOARD_WS_LCD7)
+#define GH_IMAGE_ASSET "SpoolmanScale_ws-lcd7.bin"
+#else
 #define GH_IMAGE_ASSET "SpoolmanScale.bin"
+#endif
 
 // The image's size out of a release's asset list.
 static uint32_t imageSizeOf(JsonVariantConst rel) {

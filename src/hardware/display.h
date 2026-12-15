@@ -2,9 +2,31 @@
 
 #include <Arduino.h>
 
-// The panel as LVGL sees it, after the rotation in displayHardwareBegin().
+// The screen every layout of the firmware is written for, after the rotation
+// in displayHardwareBegin(). Every coordinate in src/ui is in this space.
 static constexpr int DISPLAY_W_PX = 480;
 static constexpr int DISPLAY_H_PX = 320;
+
+// How much larger LVGL renders than that, per axis, as a fraction. On the
+// Waveshare ESP32-S3-Touch-LCD-7 it renders the whole 800x480 panel natively:
+// 5/3 across, 3/2 down. src/ui/ui_scale_shim.h turns every coordinate of the
+// UI into that size on its way into LVGL, and every font into one 3/2 the
+// size, so text keeps its proportions and is drawn sharp, not upscaled. The
+// layouts keep their arrangement and gain a ninth of width: a square in a
+// layout is drawn 11 % wider than high.
+#if defined(BOARD_WS_LCD7)
+static constexpr int DISPLAY_SCALE_X_NUM = 5;
+static constexpr int DISPLAY_SCALE_X_DEN = 3;
+static constexpr int DISPLAY_SCALE_Y_NUM = 3;
+static constexpr int DISPLAY_SCALE_Y_DEN = 2;
+#else
+static constexpr int DISPLAY_SCALE_X_NUM = 1;
+static constexpr int DISPLAY_SCALE_X_DEN = 1;
+static constexpr int DISPLAY_SCALE_Y_NUM = 1;
+static constexpr int DISPLAY_SCALE_Y_DEN = 1;
+#endif
+static constexpr int DISPLAY_RENDER_W_PX = DISPLAY_W_PX * DISPLAY_SCALE_X_NUM / DISPLAY_SCALE_X_DEN;
+static constexpr int DISPLAY_RENDER_H_PX = DISPLAY_H_PX * DISPLAY_SCALE_Y_NUM / DISPLAY_SCALE_Y_DEN;
 
 bool displayHardwareBegin(void (*touch_activity_cb)() = nullptr);
 void displaySetBrightness(uint8_t brightness);

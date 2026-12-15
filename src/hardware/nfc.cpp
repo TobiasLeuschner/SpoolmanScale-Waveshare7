@@ -1,6 +1,7 @@
 #include "nfc.h"
 
 #include "app_config.h"
+#include "hardware/board.h"
 #include "hardware/i2c_scan.h"
 #include "hardware/nfc_pn532.h"
 #include "hardware/nfc_pn7160.h"
@@ -11,6 +12,12 @@
 static NfcChip s_chip = NFC_CHIP_PN532;
 
 NfcChip nfcDetectChip(TwoWire* wire) {
+  // Without a PN532 on the board the PN7160 path reports a missing reader:
+  // the PN532 path would send its frames to whatever answers on 0x24.
+  if (!board::HAS_PN532) {
+    pn7160Probe(wire);
+    return s_chip = NFC_CHIP_PN7160;
+  }
   // A PN532 in the boot scan settles it without a byte more on the bus.
   if (i2cScanSaw(I2C_ADDR_PN532)) return s_chip = NFC_CHIP_PN532;
   if (pn7160Probe(wire)) return s_chip = NFC_CHIP_PN7160;
