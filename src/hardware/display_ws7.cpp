@@ -16,6 +16,8 @@
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_rgb.h>
 #include <esp_sleep.h>
+#include <lvgl.h>
+#include <math.h>
 #include <string.h>
 
 #include "app/app_state.h"
@@ -23,6 +25,7 @@
 #include "board_io.h"
 #include "display.h"
 #include "pins.h"
+#include "sd_logger.h"
 
 static constexpr int PANEL_W_PX = 800;
 static constexpr int PANEL_H_PX = 480;
@@ -59,6 +62,10 @@ static uint16_t* s_fb = nullptr;
 
 static constexpr uint16_t GT911_REG_STATUS = 0x814E;   // bit 7 ready, bits 0-3 points
 static constexpr uint16_t GT911_REG_POINTS = 0x814F;   // 8 bytes per point
+// Bits 0-1: INT on a rising edge, a falling edge, low while or high while
+// there is something to fetch.
+static constexpr uint16_t GT911_REG_MODULE_SWITCH1 = 0x804D;
+static constexpr uint8_t  GT911_INT_MODE_MASK = 0x03;
 static constexpr uint8_t  GT911_STATUS_READY = 0x80;
 static constexpr uint8_t  GT911_STATUS_COUNT = 0x0F;
 static constexpr uint8_t  GT911_POINT_BYTES  = 8;
@@ -67,9 +74,15 @@ static constexpr uint8_t  GT911_POINTS_MAX   = 2;      // all LVGL and the gestu
 static constexpr uint32_t GT911_RESET_LOW_MS   = 10;
 static constexpr uint32_t GT911_ADDR_LATCH_MS  = 5;
 static constexpr uint32_t GT911_READY_MS       = 50;
+// A finger on the glass is reported every few milliseconds. The chip holds a
+// report until it is acknowledged, so after a pass that blocked the loop the
+// last one can be of a finger long gone, with no lift after it. Such a touch
+// would stay down for good and keep the display from ever dimming.
+static constexpr uint32_t GT911_TOUCH_STALE_MS = 300;
 
 static uint8_t s_gt_addr = 0;
 static uint8_t s_gt_points = 0;
+static uint32_t s_gt_report_ms = 0;   // when the last report came in
 static int16_t s_gt_x[GT911_POINTS_MAX];
 static int16_t s_gt_y[GT911_POINTS_MAX];
 
@@ -125,11 +138,16 @@ static int16_t toRender(int panel_px, int limit) {
 }
 
 // A new report only arrives when the status says so. Between reports the
-// fingers are where they were, so the last one is handed back.
+// fingers are where they were, so the last one is handed back, until it is
+// too old to be true.
 static void gtPoll() {
   uint8_t status = 0;
-  if (!s_gt_addr || !gtRead(GT911_REG_STATUS, &status, 1)) return;
-  if (!(status & GT911_STATUS_READY)) return;
+  if (!s_gt_addr) return;
+  if (!gtRead(GT911_REG_STATUS, &status, 1) || !(status & GT911_STATUS_READY)) {
+    if (millis() - s_gt_report_ms >= GT911_TOUCH_STALE_MS) s_gt_points = 0;
+    return;
+  }
+  s_gt_report_ms = millis();
   uint8_t n = status & GT911_STATUS_COUNT;
   if (n > GT911_POINTS_MAX) n = GT911_POINTS_MAX;
   uint8_t raw[GT911_POINTS_MAX * GT911_POINT_BYTES];
@@ -214,6 +232,36 @@ bool panelBegin() {
   return true;
 }
 
+// The backlight enable is a plain on/off line, so every level between is made
+// in the picture: each pixel is darkened on its way into the frame buffer. The
+// backlight itself stays on, so black keeps its glow.
+static constexpr uint8_t LEVEL_FULL = 255;
+// A level is a share of light, as the duty of a PWM backlight is; a pixel
+// value is not. The usual display gamma turns one into the other.
+static constexpr float PANEL_GAMMA = 2.2f;
+static constexpr int LUT5_SIZE = 32;   // red and blue, 5 bit
+static constexpr int LUT6_SIZE = 64;   // green, 6 bit
+static uint8_t s_level = LEVEL_FULL;
+static uint16_t s_lut5[LUT5_SIZE];
+static uint16_t s_lut6[LUT6_SIZE];
+
+static void setPictureLevel(uint8_t level) {
+  if (level == s_level) return;
+  s_level = level;
+  const float k = powf((float)level / LEVEL_FULL, 1.0f / PANEL_GAMMA);
+  for (int i = 0; i < LUT5_SIZE; i++) s_lut5[i] = (uint16_t)lroundf(i * k);
+  for (int i = 0; i < LUT6_SIZE; i++) s_lut6[i] = (uint16_t)lroundf(i * k);
+  // What stands in the frame buffer has the old level: draw everything again.
+  if (lv_disp_get_default()) lv_obj_invalidate(lv_scr_act());
+}
+
+static void copyDarkened(uint16_t* dst, const uint16_t* src, int count) {
+  for (int i = 0; i < count; i++) {
+    const uint16_t c = src[i];
+    dst[i] = (uint16_t)((s_lut5[c >> 11] << 11) | (s_lut6[(c >> 5) & 0x3F] << 5) | s_lut5[c & 0x1F]);
+  }
+}
+
 // Straight into the frame buffer. The bounce buffers copy from it with the
 // CPU, through the same cache, so no write-back is needed.
 void panelWrite(int x, int y, int w, int h, const uint16_t* px) {
@@ -221,12 +269,15 @@ void panelWrite(int x, int y, int w, int h, const uint16_t* px) {
   const size_t row_bytes = (size_t)w * sizeof(uint16_t);
   for (int row = 0; row < h; row++) {
     uint16_t* dst = s_fb + (size_t)(y + row) * PANEL_W_PX + IMAGE_X_PX + x;
-    memcpy(dst, px + (size_t)row * w, row_bytes);
+    const uint16_t* src = px + (size_t)row * w;
+    if (s_level == LEVEL_FULL) memcpy(dst, src, row_bytes);
+    else copyDarkened(dst, src, w);
   }
 }
 
-// The backlight enable is a plain on/off line: every level above 0 is on.
+// 0 is the backlight off, and leaves the picture's level as it is.
 void panelSetBrightness(uint8_t brightness) {
+  if (brightness > 0) setPictureLevel(brightness);
   boardExpanderWrite(hw_pins::EXIO_BACKLIGHT, brightness > 0);
 }
 
@@ -237,15 +288,70 @@ void panelBacklightOn(uint8_t brightness) { panelSetBrightness(brightness > 0 ? 
 // An RGB panel has no sleep command; dark is what is left.
 void panelSleep() { panelBacklightOff(); }
 
+// The INT line has to hold one level this long before the wake is armed on the
+// other one, and is given up on after the second figure.
+static constexpr uint32_t WAKE_QUIET_MS      = 400;
+static constexpr uint32_t WAKE_QUIET_MAX_MS  = 4000;
+static constexpr uint32_t WAKE_SAMPLE_US     = 50;    // the chip's pulses are shorter than 1 ms
+static constexpr uint32_t PANEL_OFF_SETTLE_MS = 200;
+
+// Waits until the INT line rests and returns the level it rests at. The chip
+// repeats its pulse until the report behind it is fetched, so every pulse is
+// answered by fetching. *pulses counts them, *quiet says whether it came to rest.
+static int touchIntRestLevel(gpio_num_t pin, uint32_t* pulses, bool* quiet) {
+  const uint32_t start_ms = millis();
+  uint32_t since_ms = start_ms;
+  int level = gpio_get_level(pin);
+  *pulses = 0;
+  *quiet = false;
+  while (millis() - start_ms < WAKE_QUIET_MAX_MS) {
+    if (millis() - since_ms >= WAKE_QUIET_MS) {
+      *quiet = true;
+      break;
+    }
+    delayMicroseconds(WAKE_SAMPLE_US);
+    const int now = gpio_get_level(pin);
+    if (now == level) continue;
+    (*pulses)++;
+    gtPoll();
+    level = gpio_get_level(pin);
+    since_ms = millis();
+  }
+  return level;
+}
+
 // The GT911 changes its INT line on a touch. Which way depends on the
-// configuration Waveshare flashed into it, so the wake waits for the level
-// it does not have now. The expander keeps its outputs through deep sleep:
-// panel powered, backlight off.
+// configuration Waveshare flashed into it, so the wake waits for the level the
+// line does not rest at. Read once, right as the backlight went off, that
+// level could be a pulse, and the scale woke the moment it slept. So the panel
+// goes into reset first, which ends its scanning next to the touch sensor, and
+// the line is watched until it is quiet. A weak pull towards the rest level
+// keeps it there where the chip does not drive it. The expander keeps its
+// outputs through deep sleep: panel powered and in reset, backlight off, touch
+// chip running.
 void panelPrepareDeepSleep() {
   panelBacklightOff();
+  boardExpanderWrite(hw_pins::EXIO_LCD_RST, false);
+  delay(PANEL_OFF_SETTLE_MS);
+  gtPoll();
+
   const gpio_num_t pin = (gpio_num_t)hw_pins::TOUCH_INT;
-  const int idle = gpio_get_level(pin);
-  esp_sleep_enable_ext0_wakeup(pin, idle ? 0 : 1);
+  uint32_t pulses = 0;
+  bool quiet = false;
+  const int idle = touchIntRestLevel(pin, &pulses, &quiet);
+  const esp_err_t err = esp_sleep_enable_ext0_wakeup(pin, idle ? 0 : 1);
+  if (idle) {
+    rtc_gpio_pulldown_dis(pin);
+    rtc_gpio_pullup_en(pin);
+  } else {
+    rtc_gpio_pullup_dis(pin);
+    rtc_gpio_pulldown_en(pin);
+  }
+  uint8_t int_mode = 0;
+  const bool mode_ok = s_gt_addr && gtRead(GT911_REG_MODULE_SWITCH1, &int_mode, 1);
+  logSDf("Display: touch wake on INT %s, line %s after %lu pulse(s), chip INT mode %d, arm %s",
+         idle ? "low" : "high", quiet ? "quiet" : "NOT quiet", (unsigned long)pulses,
+         mode_ok ? (int)(int_mode & GT911_INT_MODE_MASK) : -1, esp_err_to_name(err));
 }
 
 #endif  // BOARD_WS_LCD7

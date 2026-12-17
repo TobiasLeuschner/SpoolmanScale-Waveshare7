@@ -13,6 +13,7 @@
 // The PN532 works: it sits on the sensor bus (GPIO43/44), away from the
 // CH422G, whose command address 0x24 is the PN532's (pins.h).
 // - Backlight PWM: the backlight enable sits on the expander, on or off only.
+//   Levels between are made in the picture (display_ws7.cpp).
 namespace board {
 
 #if defined(BOARD_WS_LCD7)

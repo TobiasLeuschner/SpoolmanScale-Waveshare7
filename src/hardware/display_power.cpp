@@ -35,6 +35,10 @@ bool displayIdleFor(uint32_t ms) {
 }
 
 void resetActivityTimer() {
+  // The way back, so a log shows what cut an idle scale's rest short.
+  if (is_dimmed) {
+    logSDf("Display: awake again after %lu s idle", (millis() - last_activity_ms) / 1000UL);
+  }
   last_activity_ms = millis();
   if (is_off) {
     displayBacklightOn((uint8_t)bright_normal);
@@ -64,7 +68,9 @@ void displayNoteWeight(float grams) {
   }
   const float delta = fabsf(grams - weight_ref_g);
   weight_ref_g = grams;
-  if (delta >= WEIGHT_WAKE_DELTA_G) resetActivityTimer();
+  if (delta < WEIGHT_WAKE_DELTA_G) return;
+  if (is_dimmed) logSDf("Display: the weight moved by %.0f g", delta);
+  resetActivityTimer();
 }
 
 void displayPowerSleepNow() { sleep_now = true; }
@@ -75,24 +81,24 @@ void handlePowerManagement() {
   // good. It dims now like an idle scale. What the tag still does is hold off
   // deep sleep, because a scale with a spool on it has always stayed online
   // and a backend would otherwise see it vanish after twenty minutes. When the
-  // tag goes, the countdown starts from that moment rather than from whenever
-  // the screen was last touched, or the first dropout of a weakly coupling
-  // NTAG would switch the device off on the spot. Brightness stays as it is.
-  static bool tag_held_sleep = false;
-  if (tag_present) {
-    tag_held_sleep = true;
-  } else if (tag_held_sleep) {
-    tag_held_sleep = false;
-    last_activity_ms = millis();
-  }
+  // tag goes, the sleep countdown starts from that moment rather than from
+  // whenever the screen was last touched, or the first dropout of a weakly
+  // coupling NTAG would switch the device off on the spot. Dimming and screen
+  // off keep their own count: they used to start over with every such dropout,
+  // so under a tag the reader kept losing the screen never went dark.
+  static unsigned long tag_seen_ms = 0;
+  const unsigned long now = millis();
+  if (tag_present) tag_seen_ms = now;
 
-  unsigned long elapsed = millis() - last_activity_ms;
+  const unsigned long elapsed = now - last_activity_ms;
+  const unsigned long tag_gone_for = now - tag_seen_ms;
+  const unsigned long sleep_elapsed = tag_gone_for < elapsed ? tag_gone_for : elapsed;
 
   // A sleep timeout of zero means never. Without the first test the
   // comparison would be true on the very first pass and the scale would drop
   // into deep sleep right after booting.
   if (sleep_now || (sleep_timeout_ms > 0 && !tag_present &&
-                    elapsed >= (unsigned long)sleep_timeout_ms)) {
+                    sleep_elapsed >= (unsigned long)sleep_timeout_ms)) {
     Serial.println("Deep sleep...");
     logSD(sleep_now ? "Deep sleep: entering, asked for over the web" : "Deep sleep: entering");
     const bool wake_armed = nfcWakeTestBeforeSleep();   // false unless the wake test is on
@@ -114,6 +120,7 @@ void handlePowerManagement() {
       elapsed >= (unsigned long)dim_timeout_ms) {
     displaySetBrightness(BRIGHT_MIN);
     is_dimmed = true;
+    logSDf("Display: dimmed after %lu s idle", elapsed / 1000UL);
   }
 
   // Backlight off, everything else still running, so the device stays
