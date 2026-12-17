@@ -1,6 +1,6 @@
 // The Waveshare ESP32-S3-Touch-LCD-7: an 800x480 RGB panel (ST7262) on
 // esp_lcd, a GT911 touch chip and a CH422G expander for reset and backlight,
-// both on I2C_EXT.
+// both on the board's own I2C bus (boardI2c()).
 //
 // LVGL renders the whole 800x480 panel here (DISPLAY_RENDER_W_PX), the
 // 480x320 layouts of the WT32-SC01 Plus at 5/3 across and 3/2 down, with
@@ -74,26 +74,26 @@ static int16_t s_gt_x[GT911_POINTS_MAX];
 static int16_t s_gt_y[GT911_POINTS_MAX];
 
 static bool gtRead(uint16_t reg, uint8_t* buf, uint8_t len) {
-  I2C_EXT.beginTransmission(s_gt_addr);
-  I2C_EXT.write((uint8_t)(reg >> 8));
-  I2C_EXT.write((uint8_t)(reg & 0xFF));
-  if (I2C_EXT.endTransmission() != 0) return false;
-  if (I2C_EXT.requestFrom(s_gt_addr, len) != len) return false;
-  for (uint8_t i = 0; i < len; i++) buf[i] = (uint8_t)I2C_EXT.read();
+  boardI2c().beginTransmission(s_gt_addr);
+  boardI2c().write((uint8_t)(reg >> 8));
+  boardI2c().write((uint8_t)(reg & 0xFF));
+  if (boardI2c().endTransmission() != 0) return false;
+  if (boardI2c().requestFrom(s_gt_addr, len) != len) return false;
+  for (uint8_t i = 0; i < len; i++) buf[i] = (uint8_t)boardI2c().read();
   return true;
 }
 
 static bool gtWrite8(uint16_t reg, uint8_t value) {
-  I2C_EXT.beginTransmission(s_gt_addr);
-  I2C_EXT.write((uint8_t)(reg >> 8));
-  I2C_EXT.write((uint8_t)(reg & 0xFF));
-  I2C_EXT.write(value);
-  return I2C_EXT.endTransmission() == 0;
+  boardI2c().beginTransmission(s_gt_addr);
+  boardI2c().write((uint8_t)(reg >> 8));
+  boardI2c().write((uint8_t)(reg & 0xFF));
+  boardI2c().write(value);
+  return boardI2c().endTransmission() == 0;
 }
 
 static bool gtAnswers(uint8_t addr) {
-  I2C_EXT.beginTransmission(addr);
-  return I2C_EXT.endTransmission() == 0;
+  boardI2c().beginTransmission(addr);
+  return boardI2c().endTransmission() == 0;
 }
 
 static bool gtBegin() {

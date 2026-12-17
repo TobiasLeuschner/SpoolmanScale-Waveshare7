@@ -10,20 +10,32 @@ namespace hw_pins {
 // schematic. Nearly every GPIO drives the RGB panel; what is left for the
 // scale is the I2C bus, the "Sensor" header and the UART header.
 
-// The only I2C bus, on the "I2C" header. The GT911 touch chip and the CH422G
-// IO expander sit on it as well, see board.h for their addresses.
-constexpr int8_t I2C_EXT_SDA = 8;
-constexpr int8_t I2C_EXT_SCL = 9;
+// The board's own bus, on the "I2C" header: the GT911 touch chip and the
+// CH422G IO expander (board.h). Driven by the board code alone (board_io.h).
+constexpr int8_t I2C_BOARD_SDA = 8;
+constexpr int8_t I2C_BOARD_SCL = 9;
 
-// No PN532 on this board (board.h), so no reset wire either.
-constexpr int8_t PN532_RESET_WIRE = -1;
-constexpr int8_t PN532_RESET_SAFE = -1;
+// The sensor bus, PN532 or PN7160 and NAU7802, on the UART2 connector. Not
+// the board's I2C header: the CH422G answers to one address per command, and
+// its mode command is 0x24, the PN532's address. Every frame for the reader
+// would rewrite the expander's outputs, panel supply and backlight included.
+//
+// GPIO43 and GPIO44 are UART0, which the board routes to the USB to UART chip
+// or to this connector by the switch next to it. The switch has to be on
+// UART2; on UART1 the chip drives GPIO44 and the bus does not work. The
+// firmware talks to the computer over the USB connector (USB CDC) instead.
+constexpr int8_t I2C_EXT_SDA = 43;   // UART2 connector, TXD
+constexpr int8_t I2C_EXT_SCL = 44;   // UART2 connector, RXD
 
-// PN7160 VEN on the UART header's TXD: an output on the ESP side, where the
-// USB-UART chip only listens. IRQ on the "Sensor" header's AD pin, an RTC pad,
+// Pin 7 of the reader on the "Sensor" header's AD pin: the PN532's RSTPDN or
+// the PN7160's VEN. One wire, so the safe pin and the wire are the same.
+constexpr int8_t PN532_RESET_WIRE = 6;
+constexpr int8_t PN532_RESET_SAFE = 6;
+constexpr int8_t NFC_VEN = 6;
+
+// The reader's IRQ on GPIO16, the RS485 transceiver's input and an RTC pad,
 // so the reader can still wake the scale from deep sleep.
-constexpr int8_t NFC_VEN = 43;
-constexpr int8_t NFC_IRQ = 6;
+constexpr int8_t NFC_IRQ = 16;
 
 // No pins left for an HX711 (board.h).
 constexpr int8_t HX711_SCK  = -1;

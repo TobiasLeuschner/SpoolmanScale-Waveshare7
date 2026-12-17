@@ -16,7 +16,7 @@ static constexpr uint8_t CH422G_CMD_IO_WRITE = 0x38;
 // System parameter IO_OE: IO0-IO7 are push-pull outputs.
 static constexpr uint8_t CH422G_SYS_IO_OUTPUT = 0x01;
 
-static constexpr uint32_t I2C_EXT_HZ = 100000;
+static constexpr uint32_t I2C_BOARD_HZ = 100000;
 
 // The state at boot: touch and panel out of reset and powered, SD selected,
 // USB (not CAN) on GPIO19/20, backlight still off until the panel shows black.
@@ -27,16 +27,18 @@ static constexpr uint8_t EXIO_BOOT =
 static uint8_t s_out = EXIO_BOOT;
 static bool s_ready = false;
 
+TwoWire& boardI2c() { return Wire; }
+
 static bool ch422gSend(uint8_t cmd, uint8_t value) {
-  I2C_EXT.beginTransmission(cmd);
-  I2C_EXT.write(value);
-  return I2C_EXT.endTransmission() == 0;
+  Wire.beginTransmission(cmd);
+  Wire.write(value);
+  return Wire.endTransmission() == 0;
 }
 
 bool boardBegin() {
   if (s_ready) return true;
-  if (!I2C_EXT.begin(hw_pins::I2C_EXT_SDA, hw_pins::I2C_EXT_SCL, I2C_EXT_HZ)) {
-    Serial.println("Board: I2C_EXT did not start, no IO expander, no panel");
+  if (!Wire.begin(hw_pins::I2C_BOARD_SDA, hw_pins::I2C_BOARD_SCL, I2C_BOARD_HZ)) {
+    Serial.println("Board: board I2C did not start, no IO expander, no panel");
     return false;
   }
   if (!ch422gSend(CH422G_CMD_SYSTEM, CH422G_SYS_IO_OUTPUT) ||
@@ -66,5 +68,6 @@ bool boardExpanderWrite(uint8_t exio, bool high) {
 
 bool boardBegin() { return true; }
 bool boardExpanderWrite(uint8_t, bool) { return false; }
+TwoWire& boardI2c() { return Wire; }
 
 #endif  // BOARD_WS_LCD7
