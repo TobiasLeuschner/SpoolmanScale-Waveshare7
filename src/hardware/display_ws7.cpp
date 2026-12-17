@@ -44,11 +44,15 @@ static constexpr uint32_t LCD_VSYNC_PULSE  = 4;
 static constexpr uint32_t LCD_VSYNC_BACK   = 8;
 static constexpr uint32_t LCD_VSYNC_FRONT  = 8;
 static constexpr uint32_t LCD_DATA_BITS    = 16;
-// Two bounce buffers of 10 lines in internal RAM (2 x 16 kB). Without them the
+// Two bounce buffers of 6 lines in internal RAM (2 x 9.6 kB). Without them the
 // LCD DMA reads the frame buffer straight from PSRAM, and while WiFi is busy
 // the picture tears and drifts sideways, the complaint every review of this
-// board has.
-static constexpr uint32_t LCD_BOUNCE_LINES = 10;
+// board has. They were 10 lines: that left 57 kB of internal heap at idle, and
+// the Bluetooth stack does not start below 60 (ble_service.cpp), so no scan
+// and no print ever ran. Fewer lines leave the refill less time, 0.3 ms here.
+// The panel's height has to be a multiple of it.
+static constexpr uint32_t LCD_BOUNCE_LINES = 6;
+static_assert(PANEL_H_PX % LCD_BOUNCE_LINES == 0, "the frame is not a whole number of bounce buffers");
 static constexpr uint32_t LCD_DMA_BURST_BYTES = 64;
 
 // Panel reset (EXIO3) low this long, then this long before the first frame.

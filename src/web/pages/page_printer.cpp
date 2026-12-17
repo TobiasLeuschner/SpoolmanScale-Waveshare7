@@ -111,6 +111,8 @@ static String stateJson() {
   j += bleDevicesScanning() ? F("true") : F("false");
   j += F(",\"scanned\":");
   j += bleDevicesScanned() ? F("true") : F("false");
+  j += F(",\"failed\":");
+  j += bleDevicesScanFailed() ? F("true") : F("false");
   j += F(",\"devices\":[");
   for (int i = 0; i < bleDevicesCount(); i++) {
     const BleDevice* d = bleDevicesAt(i);
@@ -387,6 +389,8 @@ static void scriptStrings(String& h) {
   h += jsStr(T(STR_W_P_DEVICES));
   h += F(",noneFound:");
   h += jsStr(T(STR_BT_NONE_FOUND));
+  h += F(",failed:");
+  h += jsStr(T(STR_BT_INIT_FAILED));
   h += F(",off:");
   h += jsStr(T(STR_PRN_ERR_BLE_OFF));
   h += F(",stuck:");
@@ -459,7 +463,7 @@ static void scriptRows(String& h) {
          "const say=function(t){const e=document.createElement('div');e.className='emp';e.textContent=t;box.appendChild(e);};"
          "if(d.stuck){say(P.stuck);return;}"
          "if(d.scanning)return;"
-         "if(!d.devices.length){say(P.noneFound);return;}"
+         "if(!d.devices.length){say(d.failed?P.failed:P.noneFound);return;}"
          "const rest=d.devices.filter(function(x){return !x.name&&!x.printer;});"
          "d.devices.filter(function(x){return x.name||x.printer;}).forEach(function(x){box.appendChild(row(x));});"
          "if(!rest.length)return;"

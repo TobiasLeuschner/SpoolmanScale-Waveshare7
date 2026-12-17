@@ -26,6 +26,9 @@ bool isBleDeviceCardOpen();
 
 // What the last scan saw, for the row on the Bluetooth screen.
 bool bleDevicesScanned();
+// The last scan never ran: the stack did not start. Not the same as an empty
+// list, which says nobody is in range.
+bool bleDevicesScanFailed();
 int  bleDevicesCount();
 // Called when the switch goes off: what the list knew is no longer true.
 void bleDevicesForget();

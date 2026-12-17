@@ -55,6 +55,7 @@ static int ble_page = 0;
 static lv_obj_t *scr_card = nullptr;
 
 bool bleDevicesScanned() { return ble_scanned; }
+bool bleDevicesScanFailed() { return ble_failed; }
 int  bleDevicesCount()   { return ble_device_count; }
 const BleDevice* bleDevicesAt(int index) {
   return index >= 0 && index < ble_device_count ? &ble_devices[index] : nullptr;
@@ -353,7 +354,6 @@ void handleBleDevicesDeferredActions() {
       }
       // After the rebuild, so the popup is not taken down with the old screen.
       if (ble_failed) {
-        ble_failed = false;
         showInfoPopup(STR_BT_TITLE, STR_BT_INIT_FAILED, INFO_WARN);
       }
     }
@@ -401,4 +401,5 @@ void handleBleDevicesDeferredActions() {
 void bleDevicesForget() {
   ble_device_count = 0;
   ble_scanned = false;
+  ble_failed = false;
 }

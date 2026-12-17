@@ -35,6 +35,7 @@ history of this repository; the main changes:
 | 2026-12-17 | The image carries the line `SpoolmanScale-board:<board>`, so firmware of other Waveshare forks that checks for it accepts this one as a browser upload |
 | 2026-12-17 | Dimming, screen off and deep sleep work on the Waveshare board: levels below full are made in the picture (the backlight only knows on and off), a touch the GT911 never took back ends after 300 ms, a tag the reader keeps losing no longer restarts the dimming, and deep sleep no longer ends by itself right away |
 | 2026-12-17 | Two palettes in the colours of FiloQ, dark and light, on the Theme page |
+| 2026-12-17 | Bluetooth starts on the Waveshare board: the panel's bounce buffers give up 13 kB of internal RAM the Bluetooth stack needs, and the Printer page says so when a scan could not start |
 
 ## Releases and updates
 
