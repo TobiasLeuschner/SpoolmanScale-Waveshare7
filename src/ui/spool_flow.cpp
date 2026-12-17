@@ -57,6 +57,7 @@
 #include "services/breadcrumb.h"
 #include "services/tag_create_ntag.h"
 #include "services/tag_spool_match.h"
+#include "services/material_rows.h"
 
 namespace {
 
@@ -273,6 +274,7 @@ enum LinkNav {
   LNAV_SPOOLS_BACK,    // spool list -> material (sub) list or entry popup
   LNAV_MAT_BACK,       // material list -> vendor list
   LNAV_MAT_ROW,        // material list -> sub-material list
+  LNAV_MAT_FULL_ROW,   // material list of full names -> spool list
   LNAV_MATSUB_BACK,    // sub-material list -> material list
   LNAV_MATSUB_ROW,     // sub-material list -> spool list
   LNAV_VENDOR_ROW      // vendor list -> material list
@@ -3037,6 +3039,32 @@ void linkSuggestOpenList(int pick_spool_id, bool is_bambu) {
   linkFetchRun(is_bambu, is_bambu ? g_tag.material : "", false, LF_NEXT_DIRECT_LIST);
 }
 
+// Up to this many distinct materials of one vendor, the material list shows
+// their full names (PETG, PLA Matte) and a row leads straight to the spools.
+// Past it, the list groups them by the first MAT_GROUP_PREFIX_LEN characters
+// and the sub list picks the full name.
+#define MAT_LIST_FLAT_MAX    8   // rows
+#define MAT_GROUP_PREFIX_LEN 3   // bytes
+static_assert(LINK_GROUP_MAX <= MATERIAL_ROWS_MAX, "material rows hold fewer than a list");
+
+// The rows of the material list or of the sub list, whichever is open:
+// full names or group prefixes, see mat_rows_full.
+static MaterialRows mat_rows;
+static bool mat_rows_full = false;
+
+// Collects the vendor's materials that start with prefix into mat_rows, each
+// cut to key_len bytes (0: the whole name).
+static void collectMaterialRows(const char* vendor_name, const char* prefix, size_t key_len) {
+  materialRowsBegin(&mat_rows, LINK_GROUP_MAX);
+  for (int i = 0; i < link_spool_count; i++) {
+    const UnlinkedSpool &s = link_spools[i];
+    if (linkSpoolSkip(s)) continue;
+    if (strncasecmp(s.vendor, vendor_name, strlen(vendor_name)) != 0) continue;
+    if (strncasecmp(s.material, prefix, strlen(prefix)) != 0) continue;
+    materialRowsAdd(&mat_rows, s.material, key_len);
+  }
+}
+
 // ============================================================
 //  LINK-FLOW: FLOW B PFAD 2 - MATERIAL-AUSWAHL (Stufe 2)
 // ============================================================
@@ -3115,32 +3143,13 @@ void showMaterialList(const char* vendor_name) {
   lv_obj_set_scroll_dir(list, LV_DIR_VER);
   logLvMem("matlist/pre", 0);
 
-  // Deduplicate material prefixes (3 chars) for the selected vendor
-  static char seen_mats[LINK_GROUP_MAX][4] = {};
-  static int  mat_counts[LINK_GROUP_MAX]   = {};
-  static int  seen_count       = 0;
-  seen_count = 0;
-  memset(seen_mats, 0, sizeof(seen_mats));
-  memset(mat_counts, 0, sizeof(mat_counts));
-
-  bool mat_limit_hit = false;
-  for (int i = 0; i < link_spool_count; i++) {
-    UnlinkedSpool &s = link_spools[i];
-    if (linkSpoolSkip(s)) continue;
-    if (strncasecmp(s.vendor, vendor_name, strlen(vendor_name)) != 0) continue;
-    if (!s.material[0]) continue;
-    char prefix[4]; strncpy(prefix, s.material, 3); prefix[3] = '\0';
-    bool found = false;
-    for (int j = 0; j < seen_count; j++) {
-      if (strncasecmp(seen_mats[j], prefix, 3) == 0) { mat_counts[j]++; found = true; break; }
-    }
-    if (!found) {
-      if (seen_count >= LINK_GROUP_MAX) { mat_limit_hit = true; continue; }
-      strncpy(seen_mats[seen_count], prefix, 3);
-      mat_counts[seen_count] = 1;
-      seen_count++;
-    }
-  }
+  // Full names while they are few, groups by prefix past that.
+  collectMaterialRows(vendor_name, "", 0);
+  mat_rows_full = !mat_rows.overflow && mat_rows.n <= MAT_LIST_FLAT_MAX;
+  if (!mat_rows_full) collectMaterialRows(vendor_name, "", MAT_GROUP_PREFIX_LEN);
+  const int seen_count = mat_rows.n;
+  const bool mat_limit_hit = mat_rows.overflow;
+  logSDf("MaterialList: rows=%d full=%d", seen_count, mat_rows_full ? 1 : 0);
 
   LvListRows rows;
   lvListRowsBegin(&rows, "MaterialList");
@@ -3151,19 +3160,28 @@ void showMaterialList(const char* vendor_name) {
     lv_obj_t *row = listRowCreate(list, LR_FRAME_SPOOL, 452, 50);
     if (!row) { logSDf("MaterialList: no room for a row, list cut at %d", m); break; }
 
-    lv_obj_t *lbl_mat = listRowLabel(row, LR_TEXT_MATERIAL, seen_mats[m]);
+    lv_obj_t *lbl_mat = listRowLabel(row, LR_TEXT_MATERIAL, mat_rows.name[m]);
     lv_obj_align(lbl_mat, LV_ALIGN_LEFT_MID, 16, 0);
+    labelDotLine(lbl_mat, 340);
 
-    char cnt_buf[12]; snprintf(cnt_buf, sizeof(cnt_buf), "%d x", mat_counts[m]);
+    char cnt_buf[12]; snprintf(cnt_buf, sizeof(cnt_buf), "%d x", mat_rows.count[m]);
     lv_obj_t *lbl_cnt = listRowLabel(row, LR_TEXT_COUNT, cnt_buf);
     lv_obj_align(lbl_cnt, LV_ALIGN_RIGHT_MID, -16, 0);
 
     lv_obj_add_event_cb(row, [](lv_event_t *e) {
       int idx = (intptr_t)lv_event_get_user_data(e);
-      strncpy(link_selected_material, seen_mats[idx], sizeof(link_selected_material)-1);
-      link_selected_material[sizeof(link_selected_material)-1] = '\0';
-      link_selected_material_full[0] = 0;  // reset for new branch
-      link_nav_pending = LNAV_MAT_ROW;
+      // The prefix filters in both cases; a full name also picks the spools
+      // directly, without the sub list.
+      utf8Cut(mat_rows.name[idx], MAT_GROUP_PREFIX_LEN,
+              link_selected_material, sizeof(link_selected_material));
+      if (mat_rows_full) {
+        utf8Cut(mat_rows.name[idx], sizeof(link_selected_material_full) - 1,
+                link_selected_material_full, sizeof(link_selected_material_full));
+        link_nav_pending = LNAV_MAT_FULL_ROW;
+      } else {
+        link_selected_material_full[0] = 0;  // picked in the sub list
+        link_nav_pending = LNAV_MAT_ROW;
+      }
     }, LV_EVENT_CLICKED, (void*)(intptr_t)m);
   }
 
@@ -3189,38 +3207,15 @@ void showMaterialList(const char* vendor_name) {
 void showMaterialSubList(const char* vendor_name, const char* material_prefix) {
   logSDf("SHOW: MaterialSubList vendor=%s mat=%s", vendor_name, material_prefix);
 
-  // First pass: collect unique full material names + counts
-  static char seen_full[LINK_GROUP_MAX][32] = {};
-  static int  full_counts[LINK_GROUP_MAX]   = {};
-  static int  full_seen_count   = 0;
-  full_seen_count = 0;
-  memset(seen_full, 0, sizeof(seen_full));
-  memset(full_counts, 0, sizeof(full_counts));
-
-  bool full_limit_hit = false;
-  for (int i = 0; i < link_spool_count; i++) {
-    UnlinkedSpool &s = link_spools[i];
-    if (linkSpoolSkip(s)) continue;
-    if (strncasecmp(s.vendor, vendor_name, strlen(vendor_name)) != 0) continue;
-    if (!s.material[0]) continue;
-    if (strncasecmp(s.material, material_prefix, strlen(material_prefix)) != 0) continue;
-
-    bool found = false;
-    for (int j = 0; j < full_seen_count; j++) {
-      if (strcasecmp(seen_full[j], s.material) == 0) { full_counts[j]++; found = true; break; }
-    }
-    if (!found) {
-      if (full_seen_count >= LINK_GROUP_MAX) { full_limit_hit = true; continue; }
-      strncpy(seen_full[full_seen_count], s.material, sizeof(seen_full[0])-1);
-      full_counts[full_seen_count] = 1;
-      full_seen_count++;
-    }
-  }
+  // The full names behind the prefix picked in the material list.
+  collectMaterialRows(vendor_name, material_prefix, 0);
+  const int full_seen_count = mat_rows.n;
+  const bool full_limit_hit = mat_rows.overflow;
 
   // Auto-skip stage 3 when only one full name found - go directly to stage 4
   if (full_seen_count == 1 && !full_limit_hit) {
-    logSDf("MaterialSubList auto-skip: only %s", seen_full[0]);
-    strncpy(link_selected_material_full, seen_full[0], sizeof(link_selected_material_full)-1);
+    logSDf("MaterialSubList auto-skip: only %s", mat_rows.name[0]);
+    strncpy(link_selected_material_full, mat_rows.name[0], sizeof(link_selected_material_full)-1);
     link_selected_material_full[sizeof(link_selected_material_full)-1] = '\0';
     link_stage3_shown = false;  // not actually rendered - back from stage 4 must skip stage 3
     showFilteredSpoolList(vendor_name, material_prefix, link_selected_material_full);
@@ -3308,17 +3303,17 @@ void showMaterialSubList(const char* vendor_name, const char* material_prefix) {
     lv_obj_t *row = listRowCreate(list, LR_FRAME_SPOOL, 452, 50);
     if (!row) { logSDf("MaterialSubList: no room for a row, list cut at %d", m); break; }
 
-    lv_obj_t *lbl_full = listRowLabel(row, LR_TEXT_MATERIAL, seen_full[m]);
+    lv_obj_t *lbl_full = listRowLabel(row, LR_TEXT_MATERIAL, mat_rows.name[m]);
     lv_obj_align(lbl_full, LV_ALIGN_LEFT_MID, 16, 0);
     labelDotLine(lbl_full, 340);
 
-    char cnt_buf[12]; snprintf(cnt_buf, sizeof(cnt_buf), "%d x", full_counts[m]);
+    char cnt_buf[12]; snprintf(cnt_buf, sizeof(cnt_buf), "%d x", mat_rows.count[m]);
     lv_obj_t *lbl_cnt = listRowLabel(row, LR_TEXT_COUNT, cnt_buf);
     lv_obj_align(lbl_cnt, LV_ALIGN_RIGHT_MID, -16, 0);
 
     lv_obj_add_event_cb(row, [](lv_event_t *e) {
       int idx = (intptr_t)lv_event_get_user_data(e);
-      strncpy(link_selected_material_full, seen_full[idx], sizeof(link_selected_material_full)-1);
+      strncpy(link_selected_material_full, mat_rows.name[idx], sizeof(link_selected_material_full)-1);
       link_selected_material_full[sizeof(link_selected_material_full)-1] = '\0';
       link_nav_pending = LNAV_MATSUB_ROW;
     }, LV_EVENT_CLICKED, (void*)(intptr_t)m);
@@ -3714,6 +3709,11 @@ void handleSpoolFlowDeferredActions() {
         case LNAV_MAT_ROW:
           if (scr_link_mat) { lv_obj_del(scr_link_mat); scr_link_mat = nullptr; }
           showMaterialSubList(vendor, link_selected_material);
+          break;
+        case LNAV_MAT_FULL_ROW:
+          if (scr_link_mat) { lv_obj_del(scr_link_mat); scr_link_mat = nullptr; }
+          link_stage3_shown = false;  // back from the spools goes to the material list
+          showFilteredSpoolList(vendor, link_selected_material, link_selected_material_full);
           break;
         case LNAV_MATSUB_BACK:
           if (scr_link_mat_sub) { lv_obj_del(scr_link_mat_sub); scr_link_mat_sub = nullptr; }
