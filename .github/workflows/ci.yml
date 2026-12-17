@@ -194,6 +194,8 @@ jobs:
     name: Build ${{ matrix.env }}
     runs-on: ubuntu-latest
     strategy:
+      # One board failing says nothing about the other: both run to the end.
+      fail-fast: false
       matrix:
         env: [wt32-sc01-plus, waveshare-s3-lcd7]
     steps:
@@ -250,6 +252,9 @@ jobs:
       # LVGL's symbol header, and that only exists once the build has unpacked
       # the library.
       - name: French column and width budgets
+        # Measures the texts with the WT32 build's LVGL fonts, which only that
+        # job unpacks; the texts are the same on both boards.
+        if: matrix.env == 'wt32-sc01-plus'
         run: |
           if [ -f tools/lang_fr.py ]; then
             python3 tools/lang_fr.py check
