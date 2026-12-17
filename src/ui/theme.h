@@ -32,7 +32,7 @@
 // ============================================================
 
 // ---- colours -------------------------------------------------
-#define UI_COLOUR(name, dark, light, sm_dark, sm_light, fm_dark, fm_light, bb_dark, bb_light, sy_dark, sy_light) extern uint32_t UI_COL_##name;
+#define UI_COLOUR(name, dark, light, sm_dark, sm_light, fm_dark, fm_light, bb_dark, bb_light, sy_dark, sy_light, fq_dark, fq_light) extern uint32_t UI_COL_##name;
 #include "theme_palette.h"
 #undef UI_COLOUR
 
@@ -58,6 +58,8 @@ enum UiThemeId : uint8_t {
   UI_THEME_BAMBUDDY_LIGHT = 7,
   UI_THEME_SPOOLY_DARK    = 8,
   UI_THEME_SPOOLY_LIGHT   = 9,
+  UI_THEME_FILOQ_DARK     = 10,
+  UI_THEME_FILOQ_LIGHT    = 11,
   UI_THEME_COUNT
 };
 
@@ -72,15 +74,16 @@ UiThemeId uiThemeStored();
 // Stores the choice for the next boot. The running palette stays.
 bool uiThemeStore(UiThemeId id);
 // "dark", "light", "spoolman_dark", "spoolman_light", "filaman_dark",
-// "filaman_light", "bambuddy_dark", "bambuddy_light": the id the web interface speaks, and the data-theme of
-// its pages.
+// "filaman_light", "bambuddy_dark", "bambuddy_light", "spooly_dark",
+// "spooly_light", "filoq_dark", "filoq_light": the id the web interface
+// speaks, and the data-theme of its pages.
 const char* uiThemeKey(UiThemeId id);
 bool uiThemeFromKey(const char* key, UiThemeId* out);
 
 // The same family in the other lightness: palettes come in pairs, dark first.
 UiThemeId uiThemeInFamily(UiThemeId id, bool dark);
-// The backend a palette takes its colours from, "Spoolman" or "FilaMan";
-// nullptr for the house palette.
+// Whose colours a palette takes, "Spoolman", "FilaMan" or "FiloQ"; nullptr for
+// the house palette.
 const char* uiThemeFamilyName(UiThemeId id);
 
 // Whether the web pages take light or dark from the browser instead of from

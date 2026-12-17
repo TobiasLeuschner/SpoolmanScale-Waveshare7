@@ -26,6 +26,7 @@
   "bambuddy_light": "f5f5f5/e6e6e6",
   "dark": "06080f/0a1020",
   "filaman_light": "f8f6f1/ebe6dc",
+  "filoq_light": "f2f0e9/e6e3d9",
   "light": "eef3f9/dde3ec",
   "spoolman_light": "efece6/e9e6e0"
  },
@@ -71,6 +72,8 @@
  "--ok-bg/OK_BG": {
   "dark": "0b2b23/1a4020",
   "filaman_light": "e1f3e8/d9ecdf",
+  "filoq_dark": "173a33/17463c",
+  "filoq_light": "dcebe5/c5ddd6",
   "light": "e1f5ec/85a987",
   "spoolman_light": "e3eedf/dfeadb"
  },

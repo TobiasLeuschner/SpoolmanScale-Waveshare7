@@ -198,6 +198,10 @@ static String body() {
   h += jsStr(T(STR_W_THEME_SPOOLY_DARK));
   h += F(",spooly_light:");
   h += jsStr(T(STR_W_THEME_SPOOLY_LIGHT));
+  h += F(",filoq_dark:");
+  h += jsStr(T(STR_W_THEME_FILOQ_DARK));
+  h += F(",filoq_light:");
+  h += jsStr(T(STR_W_THEME_FILOQ_LIGHT));
   h += F("},active:");
   h += jsStr(T(STR_W_THEME_ACTIVE));
   h += F(",later:");
@@ -287,7 +291,7 @@ static String body() {
          // The chosen palette and the own colours over it. CS is what the
          // controls say, CS0 what is stored: Apply is live only in between.
          "var sel=null,stored=null,BASE={},BACKEND='',CS0='',WEBK=['dark','light'],"
-         "CS={accent:null,tone:-1,strength:50,follow:false},DARK={dark:1,spoolman_dark:1,filaman_dark:1,bambuddy_dark:1,spooly_dark:1};"
+         "CS={accent:null,tone:-1,strength:50,follow:false},DARK={dark:1,spoolman_dark:1,filaman_dark:1,bambuddy_dark:1,spooly_dark:1,filoq_dark:1};"
          "var ACC=[['ff9442','orange'],['ff5fa2','pink'],['2563eb','blue'],['8b5cf6','violet'],['e0b100','yellow'],['0e7490','petrol'],['e5484d','red']];"
          // Accent and ground in pairs: the accent, the colour the pair was
          // named after for the ground (shown in the chip only, the scale takes

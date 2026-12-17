@@ -5015,6 +5015,8 @@ const char* const STRINGS[][3] = {
   { "%d von %d Spulen gezeigt - fehlt eine? Per Spool-ID verknüpfen",
     "%d of %d spools shown - missing one? Use Spool-ID",
     "%d bobines sur %d affichées - absente ? Liez-la par son ID" },  // STR_LIST_SHOWN_OF
+  { "FiloQ dunkel", "FiloQ dark",  "FiloQ sombre" },  // STR_W_THEME_FILOQ_DARK
+  { "FiloQ hell",   "FiloQ light", "FiloQ clair" },  // STR_W_THEME_FILOQ_LIGHT
 };
 
 StringID tagWriteResultString(uint8_t code) {

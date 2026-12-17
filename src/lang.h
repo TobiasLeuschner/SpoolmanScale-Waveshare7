@@ -2286,6 +2286,8 @@ enum StringID {
   STR_W_BAT_RATE_NOTE,        // Web status battery: MAX17048 measures no current
   STR_W_C_STORAGE,            // Web status: card with SD card, flash layout and crash dump
   STR_LIST_SHOWN_OF,          // Link/copy list hint: %d rows shown of %d matching spools
+  STR_W_THEME_FILOQ_DARK,     // Web theme page: name of the FiloQ palette, dark
+  STR_W_THEME_FILOQ_LIGHT,    // Web theme page: name of the FiloQ palette, light
   STR_COUNT
 };
 
