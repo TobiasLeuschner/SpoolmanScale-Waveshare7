@@ -2,7 +2,7 @@
 
 // "-wN": build N of the Waveshare fork on top of the original release, see
 // src/services/version_compare.cpp. The release tag must match it exactly.
-#define FW_VERSION "v0.9.3-w1"
+#define FW_VERSION "v0.9.3-w2"
 #define DONATION_URL "ko-fi.com/formfollowsfunction"
 
 // Backlight PWM duty on GPIO45, 8 bit, straight through to LovyanGFX. Not a
