@@ -1,7 +1,9 @@
 {
-  "stable": "",
-  "stable_sha256": "",
-  "prerelease": "",
-  "prerelease_sha256": "",
-  "url": "https://github.com/TobiasLeuschner/SpoolmanScale-Waveshare7/releases/latest"
+  "stable": "v0.9.3-w1",
+  "stable_sha256": "7f84d085176fd7c3f861b16c8a775fa4ffcce8172bc2b1cc488b125b74be2cc4",
+  "prerelease": "v0.9.3-w1",
+  "prerelease_sha256": "7f84d085176fd7c3f861b16c8a775fa4ffcce8172bc2b1cc488b125b74be2cc4",
+  "url": "https://github.com/TobiasLeuschner/SpoolmanScale-Waveshare7/releases/latest",
+  "prerelease_size": 4486608,
+  "stable_size": 4486608
 }
