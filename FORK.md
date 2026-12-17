@@ -33,6 +33,8 @@ history of this repository; the main changes:
 | 2026-12-17 | Updates of the Waveshare build come from this repository: version tags `vX.Y.Z-wN` rank above the original `vX.Y.Z` they build on and below the next original release |
 | 2026-12-17 | PN532 or PN7160 and NAU7802 on their own I2C bus on the UART2 connector (SDA GPIO43, SCL GPIO44, switch on UART2), reader pin 7 on GPIO6, IRQ on GPIO16; the PN532 works again. Touch and IO expander keep the board's I2C header (GPIO8/9) |
 | 2026-12-17 | The image carries the line `SpoolmanScale-board:<board>`, so firmware of other Waveshare forks that checks for it accepts this one as a browser upload |
+| 2026-12-17 | Dimming, screen off and deep sleep work on the Waveshare board: levels below full are made in the picture (the backlight only knows on and off), a touch the GT911 never took back ends after 300 ms, a tag the reader keeps losing no longer restarts the dimming, and deep sleep no longer ends by itself right away |
+| 2026-12-17 | Two palettes in the colours of FiloQ, dark and light, on the Theme page |
 
 ## Releases and updates
 
