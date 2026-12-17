@@ -1,6 +1,8 @@
 #include "services/printer_names.h"
 
+#include <ctype.h>
 #include <string.h>
+#include <strings.h>
 
 static const size_t SEPARATOR_LEN = sizeof(PRINTER_NAME_SEPARATOR) - 1;
 
@@ -27,6 +29,12 @@ void printerNameEach(const char* names, const char* untried, PrinterNameFn fn, v
     if (!end) break;
     at = end + SEPARATOR_LEN;
   }
+}
+
+bool printerNameIsModel(const char* device, const char* model) {
+  if (!device || !model || !model[0]) return false;
+  const size_t n = strlen(model);
+  return strncasecmp(device, model, n) == 0 && !isalnum((unsigned char)device[n]);
 }
 
 // Where a brand first shows up in the list: its place among the brands.

@@ -31,7 +31,10 @@ enum LabelPrinterModel : uint8_t {
   LP_MODEL_M110S = 9,         // the M110's bytes, a row as wide as the label
   LP_MODEL_NIIMBOT_D110 = 10, // NIIMBOT D110 and D110 M: 12 mm tape, 96 dots, the label turned
   LP_MODEL_PM241 = 11,        // Phomemo PM241-BT and PM245-BT, 4 x 6 inch shipping label printers, TSPL
-  LP_MODEL_NIIMBOT_B1PRO = 12 // NIIMBOT B1 Pro, 300 dpi, direct thermal, the V4 print task
+  LP_MODEL_NIIMBOT_B1PRO = 12, // NIIMBOT B1 Pro, 300 dpi, direct thermal, the V4 print task
+  // This fork's own models count from 200, so a number the original project
+  // gives out later never means another printer on a scale that has this one.
+  LP_MODEL_PR40 = 200         // Inateck PR40, 4 x 6 inch shipping label printer, TSPL
 };
 
 // Which bytes a model takes. Phomemo's two preambles share one write-only
@@ -117,6 +120,9 @@ bool labelPrinterConfigured(const LabelPrinterConfig& config);
 // The models we have on the desk and test every label feature on first; the
 // manual's page of recommended printers names the same ones.
 bool labelPrinterRecommended(LabelPrinterModel model);
+// Makes a device the printer in this config: its name, its address, and the
+// model where the name says it. Any other name leaves the model as it is.
+void labelPrinterTakeDevice(LabelPrinterConfig* c, const char* name, const char* address);
 // Drops the device, keeps model and label size.
 bool labelPrinterForget();
 // True when this address is the picked printer.

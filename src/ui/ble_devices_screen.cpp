@@ -375,8 +375,7 @@ void handleBleDevicesDeferredActions() {
     closeBleDeviceCard();
     if (index >= 0 && index < ble_device_count) {
       LabelPrinterConfig c = labelPrinterLoadConfig();
-      snprintf(c.name, sizeof(c.name), "%s", ble_devices[index].name);
-      snprintf(c.address, sizeof(c.address), "%s", ble_devices[index].address);
+      labelPrinterTakeDevice(&c, ble_devices[index].name, ble_devices[index].address);
       if (!labelPrinterSaveConfig(c)) showInfoPopup(STR_PRN_TITLE, STR_ERR_SAVE, INFO_WARN);
       logSDf("BTN: BleDevices -> printer is %s", c.address);
     }

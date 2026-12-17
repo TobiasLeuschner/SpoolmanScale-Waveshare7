@@ -11,14 +11,14 @@
 //  TSPL LABEL PRINTERS OVER BLE
 //
 //  The 4 x 6 inch class of shipping label printers (Phomemo PM241-BT
-//  and PM245-BT) takes TSPL, the text command language of TSC
+//  and PM245-BT, Inateck PR40) takes TSPL, the text command language of TSC
 //  printers: SIZE, GAP, DIRECTION, DENSITY, CLS, then one BITMAP and
 //  PRINT. Over USB and Bluetooth Classic that is the whole story.
 //  The ESP32-S3 has no Bluetooth Classic, so the job goes the way
 //  the vendor's browser extension reaches the printer: BLE, the
 //  Phomemo ff00 service, characteristic ff02.
 //
-//  Printed on a PM245-BT (09.11.2026), so the BLE side takes a job on ff02
+//  Printed on a PM245-BT (09.11.2026) and a PR40 (17.12.2026), so the BLE side takes a job on ff02
 //  as it is. Known: TSPL is the language of the family, a bit of 0 is black
 //  in BITMAP mode 0 (the scale's rasters are 1 = black, so they are inverted
 //  on the way out). Not known: the PM241-BT, which has not been tried, and

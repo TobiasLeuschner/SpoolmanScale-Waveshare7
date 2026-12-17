@@ -732,8 +732,7 @@ static void routes(WebServer &srv) {
       const BleDevice* d = bleDevicesAt(i);
       if (!d || want != d->address) continue;
       LabelPrinterConfig c = labelPrinterLoadConfig();
-      snprintf(c.name, sizeof(c.name), "%s", d->name);
-      snprintf(c.address, sizeof(c.address), "%s", d->address);
+      labelPrinterTakeDevice(&c, d->name, d->address);
       const bool ok = labelPrinterSaveConfig(c);
       logSDf("Web: printer is %s", d->address);
       srv.send(ok ? 200 : 500, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false}");

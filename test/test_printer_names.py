@@ -38,6 +38,16 @@ int main() {
   // An empty list marks nothing.
   assert(walk("M2", "") == "M2");
 
+  // A device's Bluetooth name against a model.
+  assert(printerNameIsModel("PR40-CCC3_LE", "PR40"));
+  assert(printerNameIsModel("pr40", "PR40"));
+  assert(!printerNameIsModel("PR400-1", "PR40"));
+  assert(!printerNameIsModel("PR40B", "PR40"));
+  assert(!printerNameIsModel("PR4", "PR40"));
+  assert(!printerNameIsModel("", "PR40"));
+  assert(!printerNameIsModel(nullptr, "PR40"));
+  assert(!printerNameIsModel("PR40", ""));
+
   // Brands in the order they first appear, names sorted inside.
   const char* brands[] = { "Phomemo", "NIIMBOT", "Phomemo", "Phomemo", "NIIMBOT", "Phomemo" };
   const char* names[]  = { "M220", "M2", "M110", "PM245-BT, PM241-BT", "D110 M, D110", "M110S" };

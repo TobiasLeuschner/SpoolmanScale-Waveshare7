@@ -23,6 +23,11 @@ typedef void (*PrinterNameFn)(const char* model, size_t len, bool untried, void*
 // in the untried list exactly as written. A null list means all are tried.
 void printerNameEach(const char* names, const char* untried, PrinterNameFn fn, void* ctx);
 
+// Whether a Bluetooth name is this model's: the model itself, alone or with
+// something behind it that starts no longer model number, so "PR40-CCC3_LE" is
+// a PR40 and "PR400" is not. Upper and lower case count as the same.
+bool printerNameIsModel(const char* device, const char* model);
+
 // Fills order[0..n) with 0..n-1 sorted for a picker: brands in the order they
 // first appear, inside a brand by name. Stable for equal entries.
 void printerSortByBrand(const char* const* brands, const char* const* names, int* order, int n);

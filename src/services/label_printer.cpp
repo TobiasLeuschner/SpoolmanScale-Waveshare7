@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "services/niimbot.h"
 #include "services/phomemo_m_series.h"
+#include "services/printer_names.h"
 #include "services/prefs_store.h"
 #include "services/tspl_printer.h"
 
@@ -88,6 +89,15 @@ static const LabelPrinterProfile PROFILE_PM241 = {
   203, LP_PROTO_TSPL, "PM241-BT"
 };
 
+// Inateck PR40: the same class as the PM245-BT, 203 dpi direct thermal, and it
+// takes the same TSPL job over the same ff00 service: printed on one with the
+// PM245-BT's profile (17.12.2026). Stock from 40 mm wide, says its manual. It
+// advertises as "PR40-xxxx_LE".
+static const LabelPrinterProfile PROFILE_PR40 = {
+  LP_MODEL_PR40, "Inateck", "PR40", 40, 30, 40, 108, 10, 150, 0, 864, false, true,
+  203, LP_PROTO_TSPL
+};
+
 // NIIMBOT's 50 mm class: B1, B21, B21S and B21 C2B at 384 dots, the B203 at
 // 400, all 203 dpi. The printer says which it is and the driver pads the
 // row. Its standard roll is 50 x 30, of which the 48 mm head prints 48. The
@@ -137,7 +147,7 @@ const LabelPrinterModel LABEL_PRINTER_MODELS[] = {
   LP_MODEL_M220, LP_MODEL_NIIMBOT_M2, LP_MODEL_M110, LP_MODEL_M110S, LP_MODEL_M100,
   LP_MODEL_NIIMBOT_B, LP_MODEL_NIIMBOT_B1PRO, LP_MODEL_NIIMBOT_D110, LP_MODEL_M120,
   LP_MODEL_M200, LP_MODEL_M221,
-  LP_MODEL_PM241,
+  LP_MODEL_PM241, LP_MODEL_PR40,
 };
 const int LABEL_PRINTER_MODEL_COUNT = sizeof(LABEL_PRINTER_MODELS) / sizeof(LABEL_PRINTER_MODELS[0]);
 
@@ -178,6 +188,7 @@ const LabelPrinterProfile& labelPrinterProfile(LabelPrinterModel model) {
     case LP_MODEL_M200: return PROFILE_M200;
     case LP_MODEL_M221: return PROFILE_M221;
     case LP_MODEL_PM241: return PROFILE_PM241;
+    case LP_MODEL_PR40: return PROFILE_PR40;
     case LP_MODEL_NIIMBOT_B:  return PROFILE_NIIMBOT_B;
     case LP_MODEL_NIIMBOT_M2: return PROFILE_NIIMBOT_M2;
     case LP_MODEL_NIIMBOT_D110: return PROFILE_NIIMBOT_D110;
@@ -291,6 +302,12 @@ bool labelPrinterRecommended(LabelPrinterModel model) {
 
 bool labelPrinterIsTape(LabelPrinterModel model) {
   return model == LP_MODEL_NIIMBOT_D110;
+}
+
+void labelPrinterTakeDevice(LabelPrinterConfig* c, const char* name, const char* address) {
+  snprintf(c->name, sizeof(c->name), "%s", name);
+  snprintf(c->address, sizeof(c->address), "%s", address);
+  if (printerNameIsModel(name, PROFILE_PR40.name)) c->model = LP_MODEL_PR40;
 }
 
 bool labelPrinterForget() {
