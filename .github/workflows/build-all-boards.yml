@@ -9,9 +9,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # This fork releases the Waveshare ESP32-S3-Touch-LCD-7 build only. The
+    # WT32-SC01 Plus gets its firmware from the original project; an image of
+    # it here would be offered to nobody.
     strategy:
       matrix:
-        env: [wt32-sc01-plus]
+        env: [waveshare-s3-lcd7]
+    env:
+      # The asset the Waveshare firmware downloads (GH_IMAGE_ASSET in
+      # src/services/update_source.h).
+      IMAGE: SpoolmanScale_ws-lcd7.bin
+      REPO_URL: https://github.com/TobiasLeuschner/SpoolmanScale-Waveshare7
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -108,7 +116,13 @@ jobs:
                   m2 = re.match(r"\.(\d+)", v[b + 4:])
                   if m2:
                       beta = int(m2.group(1))
-              return major * 10**9 + minor * 10**6 + patch * 10**3 + beta
+              fork = 0                    # "-wN": a fork build on top of it
+              for m3 in re.finditer(r"-w(\d+)", v):
+                  if 0 < int(m3.group(1)) <= 999:
+                      fork = int(m3.group(1))
+                      break
+              return (major * 10**12 + minor * 10**9 + patch * 10**6
+                      + beta * 10**3 + fork)
 
           tag = sys.argv[1]
           try:
@@ -129,33 +143,11 @@ jobs:
       - name: Prepare release assets
         run: |
           # Always, for both kinds of tag. The device downloads
-          # releases/download/<tag>/SpoolmanScale.bin, so every release needs an
-          # asset under that exact name - and it has to be the binary just
-          # built, not whatever webflasher/ happens to hold from the last public
-          # release.
+          # releases/download/<tag>/$IMAGE, so every release needs an asset
+          # under that exact name - and it has to be the binary just built.
           VERSION=${{ steps.version.outputs.version }}
-          cp .pio/build/${{ matrix.env }}/firmware.bin SpoolmanScale.bin
-          cp .pio/build/${{ matrix.env }}/firmware.bin SpoolmanScale_${VERSION}.bin
-      - name: Update the public web flasher
-        # Public tags only. An internal beta.N build would otherwise switch the
-        # flasher on the docs page to a test version that nobody outside the
-        # test should be offered.
-        if: "!contains(github.ref_name, '-beta.')"
-        run: |
-          VERSION=${{ steps.version.outputs.version }}
-          cp .pio/build/${{ matrix.env }}/bootloader.bin webflasher/bootloader.bin
-          cp .pio/build/${{ matrix.env }}/partitions.bin  webflasher/partitions.bin
-          # otadata, blank: boots app0 after a flash. Without it a device that
-          # last ran from app1 keeps booting the old firmware from there.
-          cp "$(find ~/.platformio/packages -path '*framework-arduinoespressif32*' -name boot_app0.bin | head -1)" webflasher/boot_app0.bin
-          cp .pio/build/${{ matrix.env }}/firmware.bin    webflasher/SpoolmanScale.bin
-          sed -i "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" manifest.json
-          # The whole suffix is optional, in both directions. Without the
-          # counter group a second beta.N in a row matched only the prefix and
-          # produced "v0.6.3-beta.14.13"; without making "-beta" itself optional
-          # the line would stop matching for good after the first suffix-free
-          # release and index.html would freeze at that version.
-          sed -i -E "s/Firmware v[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[0-9]+)?)?/Firmware $VERSION/" index.html
+          cp .pio/build/${{ matrix.env }}/firmware.bin "$IMAGE"
+          cp .pio/build/${{ matrix.env }}/firmware.bin "${IMAGE%.bin}_${VERSION}.bin"
       - name: Update version.json
         run: |
           # Read by the firmware's background update check. Deliberately a
@@ -172,26 +164,26 @@ jobs:
           # so a corrupt or foreign image cannot be booted - TLS covers the
           # path, this covers the bytes.
           VERSION=${{ steps.version.outputs.version }}
-          SHA=$(sha256sum SpoolmanScale.bin | cut -d' ' -f1)
+          SHA=$(sha256sum "$IMAGE" | cut -d' ' -f1)
           # The size too: a device on the old 3 MB partition table compares it
           # with its app slot and offers the web flasher instead of an update
           # that would not fit. Firmware from before this ignores the key.
-          SIZE=$(stat -c%s SpoolmanScale.bin)
-          python3 - "$VERSION" "$SHA" "$SIZE" <<'PY'
+          SIZE=$(stat -c%s "$IMAGE")
+          python3 - "$VERSION" "$SHA" "$SIZE" "$REPO_URL" <<'PY'
           import json, re, sys
-          version, sha, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          version, sha, size, repo = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
           data = {
               "stable": "",
               "stable_sha256": "",
               "prerelease": "",
               "prerelease_sha256": "",
-              "url": "https://github.com/Niko11111/SpoolmanScale/releases/latest",
           }
           try:
               with open("version.json") as f:
                   data.update(json.load(f))
           except FileNotFoundError:
               pass
+          data["url"] = repo + "/releases/latest"
           data["prerelease"] = version
           data["prerelease_sha256"] = sha
           data["prerelease_size"] = size
@@ -206,9 +198,10 @@ jobs:
           PY
       - name: Publish the changed files to main
         run: |
-          # GitHub Pages serves version.json, index.html, manifest.json and
-          # webflasher/ from main, so the files have to land there - but only
-          # the files.
+          # The Waveshare firmware reads version.json straight from main
+          # (GH_VERSION_URL in src/services/update_source.h), so the file has
+          # to land there - but only the file. This fork publishes no web
+          # flasher: index.html, manifest.json and webflasher/ stay as they are.
           #
           # This used to be "git pull origin main --rebase" followed by
           # "git push origin HEAD:main". The checkout sits on the tagged commit,
@@ -220,12 +213,8 @@ jobs:
           # back, and commit there. One commit, only the intended files, no
           # foreign history.
           VERSION=${{ steps.version.outputs.version }}
-          mkdir -p /tmp/ci-out/webflasher
+          mkdir -p /tmp/ci-out
           cp version.json /tmp/ci-out/
-          if [ -z "$(echo "$VERSION" | grep -E -- '-beta\.[0-9]+$')" ]; then
-            cp manifest.json index.html /tmp/ci-out/
-            cp webflasher/bootloader.bin webflasher/partitions.bin webflasher/boot_app0.bin webflasher/SpoolmanScale.bin /tmp/ci-out/webflasher/
-          fi
 
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -240,12 +229,6 @@ jobs:
 
           cp /tmp/ci-out/version.json version.json
           git add version.json
-          if [ -f /tmp/ci-out/manifest.json ]; then
-            cp /tmp/ci-out/manifest.json manifest.json
-            cp /tmp/ci-out/index.html index.html
-            cp /tmp/ci-out/webflasher/*.bin webflasher/
-            git add manifest.json index.html webflasher/bootloader.bin webflasher/partitions.bin webflasher/boot_app0.bin webflasher/SpoolmanScale.bin
-          fi
 
           git diff --cached --quiet || git commit -m "CI: publish $VERSION"
           git push origin ci-main:main
@@ -253,7 +236,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: SpoolmanScale ${{ steps.version.outputs.version }}
+          name: SpoolmanScale-Waveshare7 ${{ steps.version.outputs.version }}
           # Only internal builds carrying a beta counter are pre-releases.
           # A public tag has to become the real "latest", because the update
           # button downloads from releases/latest/download/ and that path skips
@@ -261,7 +244,7 @@ jobs:
           # version and then install the previous binary.
           prerelease: ${{ contains(github.ref_name, '-beta.') }}
           files: |
-            SpoolmanScale.bin
-            SpoolmanScale_${{ steps.version.outputs.version }}.bin
+            ${{ env.IMAGE }}
+            SpoolmanScale_ws-lcd7_${{ steps.version.outputs.version }}.bin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

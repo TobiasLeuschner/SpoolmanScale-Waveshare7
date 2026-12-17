@@ -10,6 +10,7 @@
 #include "services/backend_profiles.h"
 #include "services/prefs_store.h"
 #include "services/user_options.h"
+#include "services/update_source.h"
 #include "ui/theme.h"
 
 void setSetupActive(bool active, const char *reason) {
@@ -36,6 +37,10 @@ void logSetupBootState(const char *branch) {
          strlen(cfg_wifi_ssid) > 0 ? "set" : "empty",
          cfg_setup_resume ? 1 : 0,
          setup_active ? 1 : 0);
+  // Which board the image says it is for and where it looks for updates.
+  char board_id[40];
+  boardImageId(board_id, sizeof(board_id));
+  logSDf("BOOT: board=%s updates=%s", board_id, GH_REPO);
   Serial.printf("BOOT: %s branch=%s lang_set=%d first_boot=%d ssid=%s setup_resume=%d setup=%d\n",
          FW_VERSION, branch,
          cfg_lang_set ? 1 : 0,

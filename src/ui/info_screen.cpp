@@ -7,6 +7,7 @@
 #include <lvgl.h>
 
 #include "app_config.h"
+#include "services/update_source.h"
 #include "hardware/sd_logger.h"
 #include "icons.h"
 #include "lang.h"
@@ -25,7 +26,7 @@ static_assert(QR_PRINTERS == 5, "QR_PRINTERS is the last entry of the arrays bel
 static const char* QR_TITLES[QR_COUNT] = { "Ko-fi", "GitHub", "Discord", "MakerWorld", nullptr, nullptr };
 static const char* QR_URLS[QR_COUNT]   = {
   "https://ko-fi.com/formfollowsfunction",
-  "https://github.com/Niko11111/SpoolmanScale",
+  GH_REPO_URL,
   "https://discord.gg/K3KmKnrWhP",
   "https://makerworld.com/de/@FormFollowsF/upload",
   "https://niko11111.github.io/SpoolmanScale-Docs/",
@@ -33,7 +34,7 @@ static const char* QR_URLS[QR_COUNT]   = {
 };
 static const char* QR_URLS_DISPLAY[QR_COUNT] = {
   "ko-fi.com/formfollowsfunction",
-  "github.com/Niko11111/SpoolmanScale",
+  GH_REPO_DISPLAY,
   "discord.gg/K3KmKnrWhP",
   "makerworld.com/de/@FormFollowsF/upload",
   "niko11111.github.io/SpoolmanScale-Docs",

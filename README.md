@@ -6,6 +6,9 @@
 </picture>
 </div>
 
+> [!NOTE]
+> **Unofficial fork for the Waveshare ESP32-S3-Touch-LCD-7.** This repository is based on [SpoolmanScale by Niko11111](https://github.com/Niko11111/SpoolmanScale) and changed by Tobias Leuschner. It is not made or supported by the original project. What differs, the license and how updates work: [FORK.md](FORK.md). For the WT32-SC01 Plus, use the [original project](https://github.com/Niko11111/SpoolmanScale).
+
 # SpoolmanScale
 
 ### *One Scale to rule them all.*
@@ -252,7 +255,7 @@ Tips and contacts are just as welcome. Write to [info@spoolmanscale.com](mailto:
 
 ## License
 
-SpoolmanScale is licensed under the [GNU General Public License v3.0 or later](LICENSE). You may use, change and share it, also commercially; whoever distributes a changed version, for example on pre-flashed scales, must publish its source under the same license.
+SpoolmanScale is licensed under the [GNU General Public License v3.0 or later](LICENSE). This fork is under the same license; its changes are listed in [FORK.md](FORK.md). You may use, change and share it, also commercially; whoever distributes a changed version, for example on pre-flashed scales, must publish its source under the same license.
 
 The license covers the firmware and everything else in this repository. The enclosure is not part of it: it is a MakerWorld Exclusive under the Standard Digital File License - Community Use (SDFL-C).
 
